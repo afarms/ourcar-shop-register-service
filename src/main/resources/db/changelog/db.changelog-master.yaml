@@ -1,0 +1,4 @@
+databaseChangeLog:
+  - include:
+      file: sql/000001_create_account.sql
+      relativeToChangelogFile: true
