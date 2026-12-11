@@ -10,6 +10,11 @@ public record Email(String value) {
                     + "@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
                     + "(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+");
 
+    @Override
+    public String toString() {
+        return "Email[REDACTED]";
+    }
+
     public Email {
         if (value == null) {
             throw new IllegalArgumentException("E-mail é obrigatório.");

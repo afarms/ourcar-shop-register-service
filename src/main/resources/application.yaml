@@ -1,23 +1,25 @@
 spring:
   application:
     name: ourcar-shop-register-service
-  datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5433/ourcar_register}
-    username: ${DB_USERNAME:ourcar_register}
-    password: ${DB_PASSWORD:local_register_password}
+  profiles:
+    default: local
   jpa:
     open-in-view: false
+    show-sql: false
     hibernate:
       ddl-auto: validate
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.yaml
 server:
   port: ${SERVER_PORT:8081}
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
-register:
-  admin:
-    email: ${ADMIN_EMAIL:admin@ourcar.local}
-    password: ${ADMIN_PASSWORD:admin12345}
-    document-number: ${ADMIN_DOCUMENT_NUMBER:01234567890}
+logging:
+  level:
+    org.hibernate.engine.jdbc.spi.SqlExceptionHelper: "OFF"
+    org.hibernate.orm.jdbc.bind: "OFF"

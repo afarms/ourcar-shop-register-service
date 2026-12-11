@@ -1,0 +1,10 @@
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/ourcar_register}
+    username: ${DB_USERNAME:ourcar_register}
+    password: ${DB_PASSWORD:local_register_password}
+register:
+  admin:
+    email: ${ADMIN_EMAIL:admin@ourcar.local}
+    password: ${ADMIN_PASSWORD:admin12345}
+    document-number: ${ADMIN_DOCUMENT_NUMBER:01234567890}

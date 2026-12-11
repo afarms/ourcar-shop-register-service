@@ -1,56 +1,61 @@
 # ourcar-shop-register-service
 
-Serviço Java 21 e Spring Boot para cadastro público de compradores. Usa PostgreSQL
-próprio, migrations Liquibase e arquitetura em camadas baseada no
-`vehicle-inventory-service`. A API usa a porta 8081 e o banco publica a porta 5433.
+Serviço Java 21 e Spring Boot 3.5.16 para cadastro, autenticação e perfil de compradores. Usa PostgreSQL e Liquibase.
 
-## Executar
+## Desenvolvimento local
 
-| Comando | O que faz |
-| --- | --- |
-| `make build` | Compila, testa e gera o JAR em `target/`. |
-| `make run` | Executa com Maven e JDK 21. Requer um PostgreSQL em execução. |
-| `make up` | Constrói a imagem e sobe a API e o PostgreSQL 17 Alpine com Docker Compose. |
+O perfil padrão é `local`. Use `make up` para subir a API e o banco ou `docker compose up -d --wait postgres` para iniciar apenas o PostgreSQL. A API usa a porta 8081. Banco local configurável via `DB_URL`, `DB_USERNAME` e `DB_PASSWORD`. Para rodar os testes, use `mvn test`.
 
-Para subir somente o banco, execute `docker compose up -d --wait postgres`.
-Para Maven, exporte `DB_URL`, `DB_USERNAME` e `DB_PASSWORD` se usar outro banco.
-O arquivo `.env.example` lista as configurações do Compose.
+O perfil local usa Argon2id e emite tokens de acesso para desenvolvimento com uma chave efêmera. Reiniciar invalida os tokens locais. O cadastro local confirma a conta imediatamente. `ADMIN_EMAIL`, `ADMIN_PASSWORD` e `ADMIN_DOCUMENT_NUMBER` controlam o administrador inicial local. Consulte a API em `/swagger-ui.html`.
 
-## Cadastro público
+## API
 
-`POST /api/v1/buyers`
+| Operação | Endpoint | Autorização |
+| --- | --- | --- |
+| Cadastrar | `POST /api/v1/buyers` | Público. Retorna 201 com `id`, `name` e `email` |
+| Confirmar | `POST /api/v1/auth/confirm` | Público. Envie `email` e `code`. Retorna 204 |
+| Entrar | `POST /api/v1/auth/login` | Público. Envie `email` e `password`. Retorna `accessToken`, `idToken`, `refreshToken`, `expiresIn` e `tokenType`. Em local, somente o access token é emitido |
+| Consultar | `GET /api/v1/buyers/{id}` | Bearer access token. CUSTOMER dono do recurso ou ADMIN |
+| Atualizar | `PUT /api/v1/buyers/{id}` | Mesma regra da consulta. Envie `name`, `phone`, `billingAddress` e `pickupDocument` |
+
+Exemplo de corpo de cadastro
 
 ```json
 {
   "name": "Ana Silva",
-  "email": "Ana@example.com",
-  "password": "senha123",
-  "document": {
-    "type": "CPF",
-    "number": "529.982.247-25"
-  }
+  "email": "ana@example.com",
+  "password": "Exemplo#123",
+  "document": {"type": "CPF", "number": "529.982.247-25"},
+  "phone": "+5511999999999",
+  "billingAddress": {
+    "street": "Rua Exemplo",
+    "number": "10",
+    "complement": "Apto 101",
+    "district": "Centro",
+    "city": "São Paulo",
+    "state": "SP",
+    "postalCode": "01310-100"
+  },
+  "pickupDocument": {"type": "CNH", "number": "123456789"}
 }
 ```
 
-- `201 Created` retorna `id`, `name` e `email`.
-- `400 Bad Request` indica campos inválidos.
-- `409 Conflict` indica e-mail ou documento já cadastrado.
+O endereço de faturamento é brasileiro. O complemento é opcional. O documento de retirada aceita `RG`, `CNH` e `CIN`. O CPF e o e-mail são imutáveis pelo PUT. No perfil prod, o comprador confirma o código recebido por e-mail antes de entrar. A confirmação atribui exclusivamente o grupo CUSTOMER ao `sub` já vinculado. O token de acesso autentica as rotas protegidas. O ID token é retornado ao cliente para uso de claims de identidade.
 
-O e-mail é normalizado para minúsculas. O CPF pode vir com ou sem máscara e
-é armazenado com 11 dígitos. Novos tipos de documento podem implementar
-`DocumentValidator` e ser registrados na configuração. A senha tem de 6 a
-20 caracteres e é armazenada em formato Argon2id com salt individual e
-parâmetros explícitos de 19 MiB, 2 iterações e paralelismo 1.
+## AWS
 
-Swagger UI disponível em http://localhost:8081/swagger-ui.html.
+| Variável | Valor |
+| --- | --- |
+| `SPRING_PROFILES_ACTIVE` | `prod` |
+| `AWS_REGION` | Região do User Pool |
+| `COGNITO_USER_POOL_ID` | Output `cognito_user_pool_id` da stack 04 |
+| `COGNITO_APP_CLIENT_ID` | Output `cognito_app_client_id` da stack 04 |
+| `DB_HOST` | DNS do RDS |
+| `DB_PORT` | Opcional. Padrão 5432 |
+| `DB_USERNAME` | Opcional. Padrão `register_user` |
+| `DB_PASSWORD` | Senha do usuário dedicado |
+| `DB_SSL_ROOT_CERT` | Caminho para o bundle CA do RDS montado no contêiner |
 
-## Administrador inicial
+O perfil prod conecta ao `ourcar_shop_register_db` com `sslmode=verify-full` e usa a cadeia de credenciais AWS do SDK. No EKS, associe a role IRSA do Register à ServiceAccount. As operações administrativas de confirmação usam `AdminGetUser` e `AdminAddUserToGroup`. O grupo ADMIN deve ser atribuído administrativamente no Cognito. A stack de borda existente publica apenas o POST de cadastro para o Register. Para expor confirmação, login, consulta e alteração externamente, publique as novas rotas na borda e no ingress durante a implantação.
 
-Na primeira inicialização, o serviço cria uma conta com papel `ADMIN`.
-Os padrões de desenvolvimento são `admin@ourcar.local`, `admin12345` e
-`01234567890`. Configure `ADMIN_EMAIL`, `ADMIN_PASSWORD` e
-`ADMIN_DOCUMENT_NUMBER` para substituí-los. Se o e-mail já for de um
-administrador, o bootstrap preserva a conta e sua senha. Se os dados
-conflitarem com outra conta, o startup falha sem alterar a conta existente.
-
-Login, emissão de JWT e integração com o API Gateway ficam para uma etapa futura.
+A migration preserva os dados das contas existentes. Contas locais antigas continuam utilizáveis em local. Compradores legados precisam de vinculação administrativa verificada antes de acessar pelo Cognito. O serviço nunca vincula uma conta por coincidência de e-mail. A reserva do registro e o vínculo com o sub usam uma transação PostgreSQL única. Em caso de resposta ambígua ou falha de commit após Cognito aceitar o cadastro, um operador autorizado deve reconciliar a identidade órfã no pool antes de repetir o cadastro.
