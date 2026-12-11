@@ -12,7 +12,8 @@ import org.junit.jupiter.api.Test;
 import java.util.Optional;
 import java.util.UUID;
 
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -27,24 +28,38 @@ class AuthenticateAccountTest {
 
     @Test
     void confirmationActivatesTheBoundBuyer() {
+        //arrange
         when(accounts.findByEmail(buyer.email())).thenReturn(Optional.of(buyer));
+        //act
         authentication.confirm("ANA@example.com", "123456");
+        //verify
         verify(identity).confirm(buyer, "123456");
         verify(accounts).markCustomerGroupAssigned(buyer.id());
     }
 
     @Test
     void repeatedConfirmationDoesNotRegrantGroup() {
+        //arrange
         when(accounts.findByEmail(buyer.email())).thenReturn(Optional.of(buyer));
         when(accounts.isCustomerGroupAssigned(buyer.id())).thenReturn(true);
+        //act
         authentication.confirm("ana@example.com", "123456");
+        //verify
         verifyNoInteractions(identity);
     }
 
     @Test
     void rejectsNonCodeBeforeCognito() {
-        assertThatThrownBy(() -> authentication.confirm("ana@example.com", "some-secret"))
+        //arrange
+        var invalidCode = "some-secret";
+
+        //act
+        var error = catchThrowable(() -> authentication.confirm("ana@example.com", invalidCode));
+
+        //assert
+        assertThat(error)
                 .isInstanceOf(IdentityException.class).hasMessage("INVALID_REQUEST");
+        //verify
         verifyNoInteractions(identity, accounts);
     }
 }

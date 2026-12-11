@@ -5,18 +5,23 @@ import com.ourcar.register.account.core.exception.BuyerNotFoundException;
 import com.ourcar.register.account.core.exception.IdentityException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.TypeMismatchException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import java.net.URI;
 
 @RestControllerAdvice
-class AccountErrorHandler {
+class AccountErrorHandler extends ResponseEntityExceptionHandler {
     private static final Logger LOG = LoggerFactory.getLogger(AccountErrorHandler.class);
 
     @ExceptionHandler(AccountConflictException.class)
@@ -29,10 +34,27 @@ class AccountErrorHandler {
         return problem(HttpStatus.NOT_FOUND, "Comprador não encontrado.");
     }
 
-    @ExceptionHandler({IllegalArgumentException.class, MethodArgumentNotValidException.class,
-            HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
+    @ExceptionHandler(IllegalArgumentException.class)
     ProblemDetail invalidRequest() {
         return problem(HttpStatus.BAD_REQUEST, "Dados da requisição inválidos.");
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException exception,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        return handleExceptionInternal(exception, invalidRequest(), headers, status, request);
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException exception,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        return handleExceptionInternal(exception, invalidRequest(), headers, status, request);
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleTypeMismatch(TypeMismatchException exception,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        return handleExceptionInternal(exception, invalidRequest(), headers, status, request);
     }
 
     @ExceptionHandler(IdentityException.class)

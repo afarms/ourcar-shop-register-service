@@ -56,9 +56,9 @@ class AccountUseCasesTest {
         assertThat(account.email().value()).isEqualTo("ana@example.com");
         assertThat(account.document().number()).isEqualTo("52998224725");
 
-        //verify
         assertThat(account.subject()).isEqualTo("cognito-sub");
         assertThat(account.profile().billingAddress().postalCode()).isEqualTo("01310100");
+        //verify
         verify(accounts).linkIdentity(account.id(), "cognito-sub", null);
     }
 
@@ -73,6 +73,7 @@ class AccountUseCasesTest {
 
         //assert
         assertThat(error).isInstanceOf(AccountConflictException.class);
+        //verify
         verifyNoInteractions(identities);
     }
 

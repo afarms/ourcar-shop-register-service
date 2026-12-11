@@ -15,7 +15,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -29,6 +29,7 @@ class CognitoIdentityGatewayTest {
 
     @Test
     void signUpSendsOnlyCredentialsAndEmailToCognito() {
+        //arrange
         when(client.signUp(ArgumentMatchers.<Consumer<SignUpRequest.Builder>>any())).thenAnswer(call -> {
             var request = request(call.getArgument(0), SignUpRequest.builder()).build();
             assertThat(request.clientId()).isEqualTo("app-client");
@@ -37,13 +38,16 @@ class CognitoIdentityGatewayTest {
             assertThat(request.userAttributes()).containsExactly(attribute("email", "ana@example.com"));
             return SignUpResponse.builder().userSub("buyer-sub").build();
         });
+        //act
         var registration = gateway.signUp(buyer, "Example#123");
+        //assert
         assertThat(registration.subject()).isEqualTo("buyer-sub");
         assertThat(registration.passwordHash()).isNull();
     }
 
     @Test
     void confirmationAddsOnlyCustomerAfterCheckingVerifiedSubject() {
+        //arrange
         when(client.adminGetUser(ArgumentMatchers.<Consumer<AdminGetUserRequest.Builder>>any()))
                 .thenReturn(user("buyer-sub", false), user("buyer-sub", true));
         when(client.confirmSignUp(ArgumentMatchers.<Consumer<ConfirmSignUpRequest.Builder>>any())).thenAnswer(call -> {
@@ -59,20 +63,29 @@ class CognitoIdentityGatewayTest {
             assertThat(request.userPoolId()).isEqualTo("pool-id");
             return AdminAddUserToGroupResponse.builder().build();
         });
+        //act
         gateway.confirm(buyer, "123456");
+        //verify
         verify(client).adminAddUserToGroup(ArgumentMatchers.<Consumer<AdminAddUserToGroupRequest.Builder>>any());
     }
 
     @Test
     void rejectsConfirmationForDifferentSubject() {
+        //arrange
         when(client.adminGetUser(ArgumentMatchers.<Consumer<AdminGetUserRequest.Builder>>any()))
                 .thenReturn(user("different-sub", true));
-        assertThatThrownBy(() -> gateway.confirm(buyer, "123456")).isInstanceOf(IdentityException.class);
+        //act
+        var error = catchThrowable(() -> gateway.confirm(buyer, "123456"));
+
+        //assert
+        assertThat(error).isInstanceOf(IdentityException.class);
+        //verify
         verify(client, never()).adminAddUserToGroup(ArgumentMatchers.<Consumer<AdminAddUserToGroupRequest.Builder>>any());
     }
 
     @Test
     void signInReturnsCognitoTokensWithoutRenderingTheirValues() {
+        //arrange
         when(client.initiateAuth(ArgumentMatchers.<Consumer<InitiateAuthRequest.Builder>>any())).thenAnswer(call -> {
             var request = request(call.getArgument(0), InitiateAuthRequest.builder()).build();
             assertThat(request.authFlow()).isEqualTo(AuthFlowType.USER_PASSWORD_AUTH);
@@ -81,17 +94,23 @@ class CognitoIdentityGatewayTest {
                     .accessToken("secret-access").idToken("secret-id").refreshToken("secret-refresh").expiresIn(3600)
                     .tokenType("Bearer").build()).build();
         });
+        //act
         var tokens = gateway.signIn(buyer.email(), "Example#123");
+        //assert
         assertThat(tokens.accessToken()).isEqualTo("secret-access");
         assertThat(tokens.toString()).doesNotContain("secret-access", "secret-id", "secret-refresh");
     }
 
     @Test
     void stripsAwsErrorDetails() {
+        //arrange
         when(client.initiateAuth(ArgumentMatchers.<Consumer<InitiateAuthRequest.Builder>>any()))
                 .thenThrow(NotAuthorizedException.builder().message("sensitive@example.com").build());
-        assertThatThrownBy(() -> gateway.signIn(buyer.email(), "Example#123"))
-                .isInstanceOf(IdentityException.class).hasMessage("UNAUTHENTICATED").hasNoCause();
+        //act
+        var error = catchThrowable(() -> gateway.signIn(buyer.email(), "Example#123"));
+
+        //assert
+        assertThat(error).isInstanceOf(IdentityException.class).hasMessage("UNAUTHENTICATED").hasNoCause();
     }
 
     private AdminGetUserResponse user(String subject, boolean verified) {
