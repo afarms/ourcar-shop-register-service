@@ -5,6 +5,8 @@ import com.ourcar.register.account.core.enums.AccountRole;
 import com.ourcar.register.account.core.exception.AccountConflictException;
 import com.ourcar.register.account.core.gateway.AccountGateway;
 import com.ourcar.register.account.core.gateway.PasswordHasher;
+import com.ourcar.register.account.core.gateway.IdentityGateway;
+import com.ourcar.register.account.core.valueobject.BuyerProfile;
 import com.ourcar.register.account.core.usecase.InitializeAdminUseCase;
 import com.ourcar.register.account.core.usecase.RegisterBuyerUseCase;
 import com.ourcar.register.account.core.valueobject.DocumentFactory;
@@ -32,16 +34,21 @@ class AccountUseCasesTest {
     private final PasswordHasher passwords = mock(PasswordHasher.class);
     private final DocumentFactory documents = new DocumentFactory(List.of(new CpfDocumentValidator()));
     private final InitializeAdminUseCase initializeAdmin = new InitializeAdminUseCase(accounts, passwords, documents);
-    private final RegisterBuyerUseCase registerBuyer = new RegisterBuyerUseCase(accounts, passwords, documents);
+    private final IdentityGateway identities = mock(IdentityGateway.class);
+    private final RegisterBuyerUseCase registerBuyer = new RegisterBuyerUseCase(accounts, identities, documents);
+    private final BuyerProfile profile = new BuyerProfile("+5511999999999",
+            new BuyerProfile.BillingAddress("Rua Exemplo", "10", null, "Centro", "São Paulo", "SP", "01310-100"),
+            new BuyerProfile.PickupDocument(BuyerProfile.PickupDocument.Type.CNH, "123456789"));
 
     @Test
-    void registersBuyerWithHashAndNormalizedDocument() {
+    void registersBuyerWithCognitoSubjectAndNormalizedDocument() {
         //arrange
-        when(passwords.hash(" abc123 ")).thenReturn("example-hash");
-        when(accounts.insert(any(Account.class), eq("example-hash"))).thenReturn(true);
+        when(accounts.insert(any(Account.class), org.mockito.ArgumentMatchers.isNull())).thenReturn(true);
+        when(identities.signUp(any(Account.class), eq(" abc123 ")))
+                .thenReturn(new IdentityGateway.Registration("cognito-sub", null));
 
         //act
-        var account = registerBuyer.execute(" Ana ", "ANA@example.com", " abc123 ", DocumentType.CPF, "529.982.247-25");
+        var account = registerBuyer.execute(" Ana ", "ANA@example.com", " abc123 ", DocumentType.CPF, "529.982.247-25", profile);
 
         //assert
         assertThat(account.role()).isEqualTo(AccountRole.BUYER);
@@ -50,21 +57,23 @@ class AccountUseCasesTest {
         assertThat(account.document().number()).isEqualTo("52998224725");
 
         //verify
-        verify(accounts).insert(account, "example-hash");
+        assertThat(account.subject()).isEqualTo("cognito-sub");
+        assertThat(account.profile().billingAddress().postalCode()).isEqualTo("01310100");
+        verify(accounts).linkIdentity(account.id(), "cognito-sub", null);
     }
 
     @Test
     void rejectsDuplicateBuyer() {
         //arrange
-        when(passwords.hash("abc123")).thenReturn("example-hash");
-        when(accounts.insert(any(Account.class), eq("example-hash"))).thenReturn(false);
+        when(accounts.insert(any(Account.class), org.mockito.ArgumentMatchers.isNull())).thenReturn(false);
 
         //act
         var error = catchThrowable(() ->
-                registerBuyer.execute("Ana", "ana@example.com", "abc123", DocumentType.CPF, "52998224725"));
+                registerBuyer.execute("Ana", "ana@example.com", "abc123", DocumentType.CPF, "52998224725", profile));
 
         //assert
         assertThat(error).isInstanceOf(AccountConflictException.class);
+        verifyNoInteractions(identities);
     }
 
     @Test

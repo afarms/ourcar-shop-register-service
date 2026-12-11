@@ -1,28 +1,65 @@
 package com.ourcar.register.account.infrastructure.web;
 
 import com.ourcar.register.account.core.exception.AccountConflictException;
+import com.ourcar.register.account.core.exception.BuyerNotFoundException;
+import com.ourcar.register.account.core.exception.IdentityException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+
+import java.net.URI;
 
 @RestControllerAdvice
 class AccountErrorHandler {
+    private static final Logger LOG = LoggerFactory.getLogger(AccountErrorHandler.class);
 
     @ExceptionHandler(AccountConflictException.class)
-    ProblemDetail conflict(AccountConflictException exception) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+    ProblemDetail conflict() {
+        return problem(HttpStatus.CONFLICT, "Cadastro em conflito com uma conta existente.");
     }
 
-    @ExceptionHandler(IllegalArgumentException.class)
-    ProblemDetail invalidField(IllegalArgumentException exception) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
+    @ExceptionHandler(BuyerNotFoundException.class)
+    ProblemDetail notFound() {
+        return problem(HttpStatus.NOT_FOUND, "Comprador não encontrado.");
     }
 
-    @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class})
+    @ExceptionHandler({IllegalArgumentException.class, MethodArgumentNotValidException.class,
+            HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
     ProblemDetail invalidRequest() {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Corpo do cadastro inválido.");
+        return problem(HttpStatus.BAD_REQUEST, "Dados da requisição inválidos.");
+    }
+
+    @ExceptionHandler(IdentityException.class)
+    ProblemDetail identityFailure(IdentityException exception) {
+        return switch (exception.kind()) {
+            case INVALID_REQUEST -> invalidRequest();
+            case UNAUTHENTICATED -> problem(HttpStatus.UNAUTHORIZED, "Credenciais inválidas.");
+            case CONFIRMATION_REQUIRED -> problem(HttpStatus.FORBIDDEN, "Confirme o acesso por e-mail.");
+            case CHALLENGE_REQUIRED -> problem(HttpStatus.FORBIDDEN, "Autenticação exige uma etapa adicional.");
+            case THROTTLED -> problem(HttpStatus.TOO_MANY_REQUESTS, "Limite de tentativas atingido.");
+            case UNAVAILABLE -> {
+                LOG.warn("Serviço de identidade indisponível.");
+                yield problem(HttpStatus.SERVICE_UNAVAILABLE, "Serviço de identidade indisponível.");
+            }
+        };
+    }
+
+    private ProblemDetail problem(HttpStatus status, String detail) {
+        var problem = ProblemDetail.forStatusAndDetail(status, detail);
+        problem.setInstance(URI.create("urn:ourcar:register:error"));
+        return problem;
+    }
+
+    @ExceptionHandler({org.springframework.dao.DataAccessException.class,
+            org.springframework.transaction.TransactionException.class, IllegalStateException.class})
+    ProblemDetail persistenceFailure() {
+        LOG.error("Falha interna na operação de cadastro.");
+        return problem(HttpStatus.INTERNAL_SERVER_ERROR, "Falha interna na operação de cadastro.");
     }
 }
