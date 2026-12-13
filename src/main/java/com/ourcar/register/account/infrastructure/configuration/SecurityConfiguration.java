@@ -50,6 +50,8 @@ class SecurityConfiguration {
                 .authorizeHttpRequests(routes -> routes
                         .requestMatchers(HttpMethod.POST, "/api/v1/buyers", "/api/v1/auth/confirm", "/api/v1/auth/login").permitAll()
                         .requestMatchers(HttpMethod.GET, "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/docs/register/swagger-ui.html",
+                                "/docs/register/swagger-ui/**", "/docs/register/v3/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/buyers/*").hasAnyRole("CUSTOMER", "ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/buyers/*").hasAnyRole("CUSTOMER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/actuator/health/liveness", "/actuator/health/readiness").permitAll()

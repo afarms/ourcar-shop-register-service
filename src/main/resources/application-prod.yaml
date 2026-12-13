@@ -1,3 +1,8 @@
+springdoc:
+  api-docs:
+    path: /docs/register/v3/api-docs
+  swagger-ui:
+    path: /docs/register/swagger-ui.html
 spring:
   datasource:
     url: jdbc:postgresql://${DB_HOST}:${DB_PORT:5432}/ourcar_shop_register_db?sslmode=verify-full
