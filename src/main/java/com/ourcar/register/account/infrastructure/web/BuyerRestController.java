@@ -5,6 +5,7 @@ import com.ourcar.register.account.core.valueobject.BuyerProfile;
 import com.ourcar.register.account.core.valueobject.DocumentType;
 import com.ourcar.register.account.interfaceadapter.controller.BuyerController;
 import com.ourcar.register.account.interfaceadapter.dto.BuyerData;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;
@@ -38,11 +39,13 @@ public class BuyerRestController {
     }
 
     @GetMapping("/{id}")
+    @SecurityRequirement(name = "Bearer")
     public BuyerData read(@PathVariable UUID id, JwtAuthenticationToken authentication) {
         return controller.read(id, actor(authentication));
     }
 
     @PutMapping("/{id}")
+    @SecurityRequirement(name = "Bearer")
     public BuyerData update(@PathVariable UUID id, JwtAuthenticationToken authentication,
                             @Valid @RequestBody UpdateRequest request) {
         return controller.update(id, actor(authentication), request.name(),
