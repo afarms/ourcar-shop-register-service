@@ -8,6 +8,8 @@ import com.ourcar.register.account.core.gateway.IdentityGateway;
 import com.ourcar.register.account.core.usecase.inputport.RecoverAccount;
 import com.ourcar.register.account.core.valueobject.Email;
 import com.ourcar.register.account.core.valueobject.Password;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
@@ -22,6 +24,7 @@ import software.amazon.awssdk.services.ses.model.Content;
 import software.amazon.awssdk.services.ses.model.Destination;
 import software.amazon.awssdk.services.ses.model.Message;
 import software.amazon.awssdk.services.ses.model.SendEmailRequest;
+import software.amazon.awssdk.services.ses.model.SesException;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -33,6 +36,7 @@ import java.util.HexFormat;
 import java.util.List;
 
 public final class DatabaseIdentityGateway implements IdentityGateway, RecoverAccount {
+    private static final Logger LOG = LoggerFactory.getLogger(DatabaseIdentityGateway.class);
     private static final int TOKEN_LIFETIME_SECONDS = 900;
     private static final SecureRandom RANDOM = new SecureRandom();
     private final AccountGateway accounts;
@@ -107,7 +111,16 @@ public final class DatabaseIdentityGateway implements IdentityGateway, RecoverAc
                             .body(Body.builder().text(Content.builder().charset("UTF-8")
                                     .data("Código OurCar válido por " + purpose.minutes + " minutos: " + code)
                                     .build()).build()).build()).build());
+        } catch (SesException exception) {
+            var details = exception.awsErrorDetails();
+            LOG.warn("Falha no envio pelo SES: finalidade={}, statusHttp={}, codigoAws={}, requestId={}",
+                    purpose, exception.statusCode(), details == null ? null : details.errorCode(), exception.requestId());
+            throw new IdentityException(IdentityException.Kind.UNAVAILABLE);
         } catch (SdkException exception) {
+            var cause = exception.getCause();
+            LOG.warn("Falha no cliente SES: finalidade={}, excecao={}, causa={}",
+                    purpose, exception.getClass().getSimpleName(),
+                    cause == null ? null : cause.getClass().getSimpleName());
             throw new IdentityException(IdentityException.Kind.UNAVAILABLE);
         }
     }
