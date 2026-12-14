@@ -1,13 +1,23 @@
 package com.ourcar.register.account.core.valueobject;
 
+import com.ourcar.register.account.core.exception.BuyerFieldValidationException;
+
 import java.util.Locale;
 
 public record BuyerProfile(String phone, BillingAddress billingAddress, PickupDocument pickupDocument) {
 
     public BuyerProfile {
+        var normalizedPhone = phone == null ? "" : phone.strip();
+        if (!normalizedPhone.matches("\\+[1-9][0-9]{7,14}")) {
+            throw new BuyerFieldValidationException("phone",
+                    "Informe o telefone com +, código do país, DDD e número, sem espaços. Exemplo: +5511999999999.");
+        }
         phone = required(phone, 16);
-        if (!phone.matches("\\+[1-9][0-9]{7,14}") || billingAddress == null || pickupDocument == null) {
-            throw new IllegalArgumentException("Dados de contato, faturamento ou retirada inválidos.");
+        if (billingAddress == null) {
+            throw new BuyerFieldValidationException("billingAddress", "Informe o endereço de faturamento.");
+        }
+        if (pickupDocument == null) {
+            throw new BuyerFieldValidationException("pickupDocument", "Informe o documento de retirada.");
         }
     }
 
@@ -19,11 +29,14 @@ public record BuyerProfile(String phone, BillingAddress billingAddress, PickupDo
             complement = complement == null || complement.isBlank() ? null : required(complement, 80);
             district = required(district, 80);
             city = required(city, 80);
-            state = required(state, 2).toUpperCase(Locale.ROOT);
-            postalCode = required(postalCode, 9);
-            if (!state.matches("AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO")
-                    || !postalCode.matches("[0-9]{5}-?[0-9]{3}")) {
-                throw new IllegalArgumentException("UF ou CEP inválido.");
+            state = state == null ? "" : state.strip().toUpperCase(Locale.ROOT);
+            if (!state.matches("AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO")) {
+                throw new BuyerFieldValidationException("billingAddress.state", "Informe uma UF válida, como ES ou SP.");
+            }
+            postalCode = postalCode == null ? "" : postalCode.strip();
+            if (!postalCode.matches("[0-9]{5}-?[0-9]{3}")) {
+                throw new BuyerFieldValidationException("billingAddress.postalCode",
+                        "Informe o CEP com 8 dígitos, no formato XXXXXXXX ou XXXXX-XXX.");
             }
             postalCode = postalCode.replace("-", "");
         }
