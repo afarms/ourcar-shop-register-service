@@ -36,7 +36,7 @@ public class AccountJpaEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private AccountRole role;
-    @Column(name = "cognito_sub", length = 128)
+    @Column(name = "auth_subject", length = 128)
     private String subject;
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "buyer_profile", columnDefinition = "jsonb")

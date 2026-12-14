@@ -4,6 +4,8 @@ spring:
     username: ${DB_USERNAME:ourcar_register}
     password: ${DB_PASSWORD:local_register_password}
 register:
+  local:
+    jwt-secret: ${AUTH_LOCAL_JWT_SECRET:ourcar-local-development-only-2026}
   admin:
     email: ${ADMIN_EMAIL:admin@ourcar.local}
     password: ${ADMIN_PASSWORD:admin12345}

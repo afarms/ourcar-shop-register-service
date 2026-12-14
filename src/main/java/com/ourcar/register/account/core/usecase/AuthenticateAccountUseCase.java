@@ -18,15 +18,15 @@ public final class AuthenticateAccountUseCase implements AuthenticateAccount {
 
     @Override
     public void confirm(String email, String code) {
-        if (code == null || !code.matches("[0-9]{6}")) {
+        if (code == null || !code.matches("[0-9]{6}|[A-Za-z0-9_-]{43}")) {
             throw new IdentityException(IdentityException.Kind.INVALID_REQUEST);
         }
         var buyer = accounts.findByEmail(new Email(email))
                 .filter(account -> account.role() == AccountRole.BUYER && account.subject() != null)
                 .orElseThrow(() -> new IdentityException(IdentityException.Kind.INVALID_REQUEST));
-        if (!accounts.isCustomerGroupAssigned(buyer.id())) {
+        if (!accounts.isEmailVerified(buyer.id())) {
             identities.confirm(buyer, code);
-            accounts.markCustomerGroupAssigned(buyer.id());
+            accounts.markEmailVerified(buyer.id());
         }
     }
 

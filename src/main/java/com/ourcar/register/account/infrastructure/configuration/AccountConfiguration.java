@@ -37,7 +37,6 @@ class AccountConfiguration {
     }
 
     @Bean
-    @Profile("local")
     Argon2PasswordHasher passwordHasher() {
         return new Argon2PasswordHasher();
     }

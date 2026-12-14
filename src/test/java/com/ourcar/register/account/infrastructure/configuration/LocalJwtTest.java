@@ -40,7 +40,7 @@ class LocalJwtTest {
         //assert
         assertThat(loginError).isInstanceOf(IdentityException.class);
         assertThat(token.getSubject()).isEqualTo("local-sub");
-        assertThat(token.getClaimAsStringList("cognito:groups")).containsExactly("CUSTOMER");
+        assertThat(token.getClaimAsStringList("roles")).containsExactly("CUSTOMER");
         assertThat(decodingError).isInstanceOf(JwtException.class);
     }
 }

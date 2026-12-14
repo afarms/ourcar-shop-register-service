@@ -8,6 +8,7 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-ourcar_register}
       DB_USERNAME: ${DB_USERNAME:-ourcar_register}
       DB_PASSWORD: ${DB_PASSWORD:-local_register_password}
+      AUTH_LOCAL_JWT_SECRET: ${AUTH_LOCAL_JWT_SECRET:-ourcar-local-development-only-2026}
       ADMIN_EMAIL: "${ADMIN_EMAIL:-admin@ourcar.local}"
       ADMIN_PASSWORD: "${ADMIN_PASSWORD:-admin12345}"
       ADMIN_DOCUMENT_NUMBER: "${ADMIN_DOCUMENT_NUMBER:-01234567890}"
