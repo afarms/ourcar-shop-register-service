@@ -38,6 +38,7 @@ import java.util.List;
 public final class DatabaseIdentityGateway implements IdentityGateway, RecoverAccount {
     private static final Logger LOG = LoggerFactory.getLogger(DatabaseIdentityGateway.class);
     private static final int TOKEN_LIFETIME_SECONDS = 900;
+    private static final int RESET_LIFETIME_MINUTES = 15;
     private static final SecureRandom RANDOM = new SecureRandom();
     private final AccountGateway accounts;
     private final Argon2PasswordHasher passwords;
@@ -64,80 +65,52 @@ public final class DatabaseIdentityGateway implements IdentityGateway, RecoverAc
         this.audience = audience;
         this.keyId = keyId;
         this.sender = sender;
-        this.dummyHash = passwords.hash(newConfirmationCode());
+        this.dummyHash = passwords.hash(newResetCode());
     }
 
     @Override
     public Registration signUp(Account buyer, String password) {
         Password.validateProduction(password);
-        var hash = passwords.hash(password);
-        issueChallenge(buyer, Challenge.CONFIRM);
-        return new Registration(buyer.id().toString(), hash);
-    }
-
-    @Override
-    public void resendConfirmation(String email) {
-        requestChallenge(email, Challenge.CONFIRM, false);
+        return new Registration(buyer.id().toString(), passwords.hash(password));
     }
 
     @Override
     public void requestPasswordReset(String email) {
-        requestChallenge(email, Challenge.RESET, true);
-    }
-
-    private void requestChallenge(String email, Challenge purpose, boolean verified) {
         transaction.executeWithoutResult(status -> accounts.findByEmail(new Email(email))
                 .filter(buyer -> buyer.role() == AccountRole.BUYER)
-                .filter(buyer -> accounts.isEmailVerified(buyer.id()) == verified)
-                .ifPresent(buyer -> issueChallenge(buyer, purpose)));
+                .ifPresent(this::issueResetCode));
     }
 
-    private void issueChallenge(Account buyer, Challenge purpose) {
-        var code = newConfirmationCode();
+    private void issueResetCode(Account buyer) {
+        var code = newResetCode();
         int issued = jdbc.update("""
-                INSERT INTO account_email_confirmation (account_id, purpose, code_hash, expires_at)
-                VALUES (?, ?, ?, CURRENT_TIMESTAMP + make_interval(mins => ?))
-                ON CONFLICT (account_id, purpose) DO UPDATE
+                INSERT INTO account_password_reset (account_id, code_hash, expires_at)
+                VALUES (?, ?, CURRENT_TIMESTAMP + make_interval(mins => ?))
+                ON CONFLICT (account_id) DO UPDATE
                 SET code_hash = EXCLUDED.code_hash, expires_at = EXCLUDED.expires_at, sent_at = CURRENT_TIMESTAMP
-                WHERE account_email_confirmation.sent_at <= CURRENT_TIMESTAMP - INTERVAL '60 seconds'
-                """, buyer.id(), purpose.name(), digest(code), purpose.minutes);
+                WHERE account_password_reset.sent_at <= CURRENT_TIMESTAMP - INTERVAL '60 seconds'
+                """, buyer.id(), digest(code), RESET_LIFETIME_MINUTES);
         if (issued == 0) {
             return;
         }
         try {
             ses.sendEmail(SendEmailRequest.builder().source(sender)
                     .destination(Destination.builder().toAddresses(buyer.email().value()).build())
-                    .message(Message.builder().subject(Content.builder().data(purpose.subject).build())
+                    .message(Message.builder().subject(Content.builder().data("Redefina sua senha OurCar").build())
                             .body(Body.builder().text(Content.builder().charset("UTF-8")
-                                    .data("Código OurCar válido por " + purpose.minutes + " minutos: " + code)
+                                    .data("Código OurCar válido por " + RESET_LIFETIME_MINUTES + " minutos: " + code)
                                     .build()).build()).build()).build());
         } catch (SesException exception) {
             var details = exception.awsErrorDetails();
-            LOG.warn("Falha no envio pelo SES: finalidade={}, statusHttp={}, codigoAws={}, requestId={}",
-                    purpose, exception.statusCode(), details == null ? null : details.errorCode(), exception.requestId());
+            LOG.warn("Falha no envio da redefinição pelo SES: statusHttp={}, codigoAws={}, requestId={}",
+                    exception.statusCode(), details == null ? null : details.errorCode(), exception.requestId());
             throw new IdentityException(IdentityException.Kind.UNAVAILABLE);
         } catch (SdkException exception) {
             var cause = exception.getCause();
-            LOG.warn("Falha no cliente SES: finalidade={}, excecao={}, causa={}",
-                    purpose, exception.getClass().getSimpleName(),
+            LOG.warn("Falha no cliente SES durante a redefinição: excecao={}, causa={}",
+                    exception.getClass().getSimpleName(),
                     cause == null ? null : cause.getClass().getSimpleName());
             throw new IdentityException(IdentityException.Kind.UNAVAILABLE);
-        }
-    }
-
-    @Override
-    public void confirm(Account buyer, String code) {
-        int confirmed = jdbc.update("""
-                WITH confirmation AS (
-                    DELETE FROM account_email_confirmation
-                    WHERE account_id = ? AND purpose = 'CONFIRM' AND code_hash = ? AND expires_at > CURRENT_TIMESTAMP
-                    RETURNING account_id
-                )
-                UPDATE account SET email_verified = TRUE
-                WHERE id IN (SELECT account_id FROM confirmation) AND role = 'BUYER'
-                """, buyer.id(), digest(code));
-        if (confirmed != 1 && !accounts.isEmailVerified(buyer.id())) {
-            throw new IdentityException(IdentityException.Kind.INVALID_REQUEST);
         }
     }
 
@@ -152,12 +125,12 @@ public final class DatabaseIdentityGateway implements IdentityGateway, RecoverAc
         var hash = passwords.hash(password);
         int reset = jdbc.update("""
                 WITH confirmation AS (
-                    DELETE FROM account_email_confirmation
-                    WHERE account_id = ? AND purpose = 'RESET' AND code_hash = ? AND expires_at > CURRENT_TIMESTAMP
+                    DELETE FROM account_password_reset
+                    WHERE account_id = ? AND code_hash = ? AND expires_at > CURRENT_TIMESTAMP
                     RETURNING account_id
                 )
                 UPDATE account SET password_hash = ?
-                WHERE id IN (SELECT account_id FROM confirmation) AND role = 'BUYER' AND email_verified
+                WHERE id IN (SELECT account_id FROM confirmation) AND role = 'BUYER'
                 """, buyer.id(), digest(code), hash);
         if (reset != 1) {
             throw new IdentityException(IdentityException.Kind.INVALID_REQUEST);
@@ -172,23 +145,20 @@ public final class DatabaseIdentityGateway implements IdentityGateway, RecoverAc
             throw new IdentityException(IdentityException.Kind.UNAUTHENTICATED);
         }
         boolean buyer = credentials.role() == AccountRole.BUYER;
-        if (buyer && !accounts.isEmailVerified(credentials.id())) {
-            throw new IdentityException(IdentityException.Kind.CONFIRMATION_REQUIRED);
-        }
         // The subject is stable for the lifetime of an account.
         var subject = credentials.subject() == null ? credentials.id().toString() : credentials.subject();
         var now = Instant.now();
         var claims = JwtClaimsSet.builder().issuer(issuer).audience(List.of(audience))
                 .subject(subject).issuedAt(now).expiresAt(now.plusSeconds(TOKEN_LIFETIME_SECONDS))
                 .claim("token_use", "access").claim("client_id", audience)
-                .claim("email", email.value()).claim("email_verified", buyer)
+                .claim("email", email.value())
                 .claim("roles", List.of(buyer ? "CUSTOMER" : "ADMIN")).build();
         var header = JwsHeader.with(SignatureAlgorithm.RS256).keyId(keyId).build();
         var token = encoder.encode(JwtEncoderParameters.from(header, claims));
         return new Tokens(token.getTokenValue(), null, null, TOKEN_LIFETIME_SECONDS, "Bearer");
     }
 
-    private static String newConfirmationCode() {
+    private static String newResetCode() {
         var bytes = new byte[32];
         RANDOM.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
@@ -200,19 +170,6 @@ public final class DatabaseIdentityGateway implements IdentityGateway, RecoverAc
                     .digest(code.getBytes(StandardCharsets.US_ASCII)));
         } catch (NoSuchAlgorithmException exception) {
             throw new IllegalStateException("SHA-256 unavailable", exception);
-        }
-    }
-
-    private enum Challenge {
-        CONFIRM("Confirme sua conta OurCar", 1440),
-        RESET("Redefina sua senha OurCar", 15);
-
-        private final String subject;
-        private final int minutes;
-
-        Challenge(String subject, int minutes) {
-            this.subject = subject;
-            this.minutes = minutes;
         }
     }
 }

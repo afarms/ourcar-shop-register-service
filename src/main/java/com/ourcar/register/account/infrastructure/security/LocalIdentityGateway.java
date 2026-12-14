@@ -41,11 +41,6 @@ public final class LocalIdentityGateway implements IdentityGateway {
     }
 
     @Override
-    public void confirm(Account buyer, String code) {
-        // The local adapter confirms immediately and does not send email.
-    }
-
-    @Override
     public Tokens signIn(Email email, String password) {
         var credentials = accounts.findLocalCredentials(email).orElse(null);
         String hash = credentials == null || credentials.passwordHash() == null ? dummyHash : credentials.passwordHash();
@@ -63,7 +58,7 @@ public final class LocalIdentityGateway implements IdentityGateway {
         var claims = JwtClaimsSet.builder().issuer(ISSUER).audience(List.of(CLIENT_ID)).subject(subject).issuedAt(now)
                 .expiresAt(now.plusSeconds(TOKEN_LIFETIME_SECONDS))
                 .claim("token_use", "access").claim("client_id", CLIENT_ID)
-                .claim("email", email.value()).claim("email_verified", credentials.role() == AccountRole.BUYER)
+                .claim("email", email.value())
                 .claim("roles", List.of(credentials.role() == AccountRole.ADMIN ? "ADMIN" : "CUSTOMER"))
                 .build();
         var token = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims));

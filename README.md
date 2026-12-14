@@ -6,16 +6,15 @@ Serviço Java 21 e Spring Boot 3.5.16 para cadastro, autenticação e perfil de 
 
 O perfil padrão é `local`. Use `make up` para subir a API e o banco ou `docker compose up -d --wait postgres` para iniciar apenas o PostgreSQL. A API usa a porta 8081. Banco local configurável via `DB_URL`, `DB_USERNAME` e `DB_PASSWORD`. Para rodar os testes, use `mvn test`.
 
-O perfil local usa Argon2id e emite tokens HS256 com `AUTH_LOCAL_JWT_SECRET` e um valor padrão exclusivo para desenvolvimento. Reiniciar invalida os tokens locais. O cadastro local confirma a conta imediatamente. `ADMIN_EMAIL`, `ADMIN_PASSWORD` e `ADMIN_DOCUMENT_NUMBER` controlam o administrador inicial local. Consulte a API em `/swagger-ui.html`.
+O perfil local usa Argon2id e emite tokens HS256 com `AUTH_LOCAL_JWT_SECRET` e um valor padrão exclusivo para desenvolvimento. Reiniciar invalida os tokens locais. O comprador pode entrar assim que o cadastro é concluído. `ADMIN_EMAIL`, `ADMIN_PASSWORD` e `ADMIN_DOCUMENT_NUMBER` controlam o administrador inicial local. Consulte a API em `/swagger-ui.html`.
 
 ## API
 
 | Operação | Endpoint | Autorização |
 | --- | --- | --- |
 | Cadastrar | `POST /api/v1/buyers` | Público. Retorna 201 com `id`, `name` e `email` |
-| Confirmar | `POST /api/v1/auth/confirm` | Público. Envie `email` e o `code` recebido pelo SES. |
 | Entrar | `POST /api/v1/auth/login` | Público. Envie `email` e `password`. Retorna `accessToken`, `expiresIn` e `tokenType`. |
-| Recuperar acesso | `POST /api/v1/auth/password-reset/request` e `POST /api/v1/auth/password-reset/confirm` | Em prod, o comprador com e-mail confirmado solicita o código com `email` e envia `email`, `code` e a nova `password`. |
+| Recuperar acesso | `POST /api/v1/auth/password-reset/request` e `POST /api/v1/auth/password-reset/confirm` | Em prod, o comprador solicita o código com `email` e envia `email`, `code` e a nova `password`. |
 | Consultar | `GET /api/v1/buyers/{id}` | Bearer access token. CUSTOMER dono do recurso ou ADMIN |
 | Atualizar | `PUT /api/v1/buyers/{id}` | Mesma regra da consulta. Envie `name`, `phone`, `billingAddress` e `pickupDocument` |
 
@@ -41,7 +40,7 @@ Exemplo de corpo de cadastro
 }
 ```
 
-O endereço de faturamento é brasileiro. O complemento é opcional. O documento de retirada aceita `RG`, `CNH` e `CIN`. O CPF e o e-mail são imutáveis pelo PUT. No perfil prod, o comprador confirma o código recebido por e-mail antes de entrar. O Register emite um access token RS256 válido por 15 minutos. Para reenviar o código de confirmação, faça `POST /api/v1/auth/resend-confirmation` com `{ "email": "..." }`.
+O endereço de faturamento é brasileiro. O complemento é opcional. O documento de retirada aceita `RG`, `CNH` e `CIN`. O CPF e o e-mail são imutáveis pelo PUT. O comprador pode entrar após o cadastro. O Register emite um access token RS256 válido por 15 minutos.
 
 ## AWS
 
@@ -60,7 +59,7 @@ O endereço de faturamento é brasileiro. O complemento é opcional. O documento
 
 O perfil prod conecta ao `ourcar_shop_register_db` com `sslmode=verify-full`. O Register envia códigos pelo SES usando IRSA. O API Gateway recebe os endpoints de metadados e JWKS em `/api/v1/auth/.well-known/`.
 
-A autenticação guarda somente hashes Argon2id em `account.password_hash`. Compradores confirmados são autorizados como `CUSTOMER`; administradores são provisionados fora da API pública.
+A autenticação guarda somente hashes Argon2id em `account.password_hash`. Compradores cadastrados são autorizados como `CUSTOMER`; administradores são provisionados fora da API pública.
 
 ## Primeiro administrador em um banco novo
 

@@ -1,7 +1,7 @@
 package com.ourcar.register.account.infrastructure.configuration;
 
+import com.ourcar.register.account.core.entity.Account;
 import com.ourcar.register.account.core.enums.AccountRole;
-import com.ourcar.register.account.core.exception.IdentityException;
 import com.ourcar.register.account.core.gateway.AccountGateway;
 import com.ourcar.register.account.core.valueobject.Email;
 import com.ourcar.register.account.infrastructure.security.Argon2PasswordHasher;
@@ -17,13 +17,13 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class ProductionIdentityTest {
     @Test
-    void signsOnlyForConfirmedBuyersAndPreservesTheExistingSubject() throws Exception {
+    void signsForBuyersWithoutEmailVerificationAndPreservesTheExistingSubject() throws Exception {
         //arrange
         var generator = KeyPairGenerator.getInstance("RSA");
         generator.initialize(2048);
@@ -39,21 +39,23 @@ class ProductionIdentityTest {
         var audience = "ourcar-shop-api";
         when(accounts.findLocalCredentials(email)).thenReturn(Optional.of(new AccountGateway.LocalCredentials(
                 id, "existing-sub", AccountRole.BUYER, passwords.hash(password))));
-        when(accounts.isEmailVerified(id)).thenReturn(false, true);
-        var gateway = configuration.productionIdentity(accounts, passwords, signingKey, mock(JdbcTemplate.class),
-                mock(SesClient.class), mock(PlatformTransactionManager.class), issuer, audience, "sender@example.com");
+        var jdbc = mock(JdbcTemplate.class);
+        var ses = mock(SesClient.class);
+        var gateway = configuration.productionIdentity(accounts, passwords, signingKey, jdbc,
+                ses, mock(PlatformTransactionManager.class), issuer, audience, "sender@example.com");
 
         //act
-        var denied = catchThrowable(() -> gateway.signIn(email, password));
+        var registration = gateway.signUp(new Account(id, "Buyer", email, null, AccountRole.BUYER, null, null), password);
         var tokens = gateway.signIn(email, password);
         var jwt = configuration.productionJwtDecoder(signingKey, issuer, audience).decode(tokens.accessToken());
 
         //assert
-        assertThat(denied).isInstanceOfSatisfying(IdentityException.class,
-                error -> assertThat(error.kind()).isEqualTo(IdentityException.Kind.CONFIRMATION_REQUIRED));
+        assertThat(registration.subject()).isEqualTo(id.toString());
+        assertThat(passwords.matches(password, registration.passwordHash())).isTrue();
+        verifyNoInteractions(jdbc, ses);
         assertThat(jwt.getSubject()).isEqualTo("existing-sub");
         assertThat(jwt.getClaimAsStringList("roles")).containsExactly("CUSTOMER");
-        assertThat(jwt.getClaimAsBoolean("email_verified")).isTrue();
+        assertThat(jwt.getClaims()).containsEntry("email", email.value()).doesNotContainKey("email_verified");
         assertThat(jwt.getHeaders().get("kid")).isEqualTo(signingKey.getKeyID());
         assertThat(signingKey.toPublicJWK().toJSONObject()).doesNotContainKeys("d", "p", "q");
         assertThat(tokens.refreshToken()).isNull();

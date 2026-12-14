@@ -8,3 +8,6 @@ databaseChangeLog:
   - include:
       file: sql/000003_create_account_email_confirmation.sql
       relativeToChangelogFile: true
+  - include:
+      file: sql/000004_remove_account_email_confirmation.sql
+      relativeToChangelogFile: true
