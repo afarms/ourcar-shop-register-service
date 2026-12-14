@@ -1,6 +1,7 @@
 package com.ourcar.register.account.infrastructure.web;
 
 import com.ourcar.register.account.core.exception.AccountConflictException;
+import com.ourcar.register.account.core.exception.BuyerFieldValidationException;
 import com.ourcar.register.account.core.exception.BuyerNotFoundException;
 import com.ourcar.register.account.core.exception.IdentityException;
 import org.slf4j.Logger;
@@ -34,6 +35,13 @@ class AccountErrorHandler extends ResponseEntityExceptionHandler {
         return problem(HttpStatus.NOT_FOUND, "Comprador não encontrado.");
     }
 
+    @ExceptionHandler(BuyerFieldValidationException.class)
+    ProblemDetail invalidBuyerField(BuyerFieldValidationException exception) {
+        var detail = problem(HttpStatus.BAD_REQUEST, exception.getMessage());
+        detail.setProperty("field", exception.field());
+        return detail;
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     ProblemDetail invalidRequest() {
         return problem(HttpStatus.BAD_REQUEST, "Dados da requisição inválidos.");
@@ -48,7 +56,9 @@ class AccountErrorHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException exception,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        return handleExceptionInternal(exception, invalidRequest(), headers, status, request);
+        var detail = exception.getMostSpecificCause() instanceof BuyerFieldValidationException validation
+                ? invalidBuyerField(validation) : invalidRequest();
+        return handleExceptionInternal(exception, detail, headers, status, request);
     }
 
     @Override
