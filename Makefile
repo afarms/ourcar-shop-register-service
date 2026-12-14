@@ -1,10 +1,13 @@
-.PHONY: build run up
+JAR := target/ourcar-shop-register-service-0.0.1-SNAPSHOT.jar
+AUTH_TOOL := java -Dloader.main=com.ourcar.register.account.infrastructure.security.AuthTools -cp $(JAR) org.springframework.boot.loader.launch.PropertiesLauncher
 
-build:
-	mvn -B -ntp verify
+.PHONY: auth-tools jwt-key password-hash
 
-run:
-	mvn spring-boot:run
+auth-tools:
+	mvn -q -DskipTests package
 
-up:
-	docker compose up --build -d
+jwt-key:
+	@$(AUTH_TOOL) jwt-key
+
+password-hash:
+	@$(AUTH_TOOL) password-hash

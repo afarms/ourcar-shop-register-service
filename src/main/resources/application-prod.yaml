@@ -12,8 +12,9 @@ spring:
       data-source-properties:
         sslrootcert: ${DB_SSL_ROOT_CERT}
 register:
-  cognito:
+  auth:
     region: ${AWS_REGION}
-    pool-id: ${COGNITO_USER_POOL_ID}
-    client-id: ${COGNITO_APP_CLIENT_ID}
-    issuer: https://cognito-idp.${AWS_REGION}.amazonaws.com/${COGNITO_USER_POOL_ID}
+    issuer: ${AUTH_ISSUER}
+    audience: ${AUTH_AUDIENCE:ourcar-shop-api}
+    private-key: ${AUTH_JWT_PRIVATE_KEY}
+    sender: ${AUTH_SES_SENDER_EMAIL}

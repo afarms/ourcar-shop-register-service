@@ -30,8 +30,8 @@ public interface AccountRepository extends Repository<AccountJpaEntity, UUID> {
     @Modifying
     @Transactional
     @Query(value = """
-            UPDATE account SET cognito_sub = :subject, password_hash = :hash
-            WHERE id = :id AND (cognito_sub IS NULL OR cognito_sub = :subject) AND role = 'BUYER'
+            UPDATE account SET auth_subject = :subject, password_hash = :hash
+            WHERE id = :id AND (auth_subject IS NULL OR auth_subject = :subject) AND role = 'BUYER'
             """, nativeQuery = true)
     int linkIdentity(UUID id, String subject, String hash);
 
@@ -39,16 +39,16 @@ public interface AccountRepository extends Repository<AccountJpaEntity, UUID> {
     @Transactional
     @Query(value = """
             UPDATE account SET name = :name, buyer_profile = CAST(:profile AS jsonb)
-            WHERE id = :id AND role = 'BUYER' AND cognito_sub IS NOT DISTINCT FROM :subject
+            WHERE id = :id AND role = 'BUYER' AND auth_subject IS NOT DISTINCT FROM :subject
             """, nativeQuery = true)
     int updateProfile(UUID id, String subject, String name, String profile);
 
-    @Query(value = "SELECT customer_group_assigned FROM account WHERE id = :id", nativeQuery = true)
-    Optional<Boolean> isCustomerGroupAssigned(UUID id);
+    @Query(value = "SELECT email_verified FROM account WHERE id = :id", nativeQuery = true)
+    Optional<Boolean> isEmailVerified(UUID id);
 
     @Modifying
     @Transactional
-    @Query(value = "UPDATE account SET customer_group_assigned = TRUE WHERE id = :id AND role = 'BUYER'",
+    @Query(value = "UPDATE account SET email_verified = TRUE WHERE id = :id AND role = 'BUYER'",
             nativeQuery = true)
-    int markCustomerGroupAssigned(UUID id);
+    int markEmailVerified(UUID id);
 }

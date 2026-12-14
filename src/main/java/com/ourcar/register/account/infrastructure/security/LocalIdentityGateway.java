@@ -60,10 +60,11 @@ public final class LocalIdentityGateway implements IdentityGateway {
             }
         }
         var now = Instant.now();
-        var claims = JwtClaimsSet.builder().issuer(ISSUER).subject(subject).issuedAt(now)
+        var claims = JwtClaimsSet.builder().issuer(ISSUER).audience(List.of(CLIENT_ID)).subject(subject).issuedAt(now)
                 .expiresAt(now.plusSeconds(TOKEN_LIFETIME_SECONDS))
                 .claim("token_use", "access").claim("client_id", CLIENT_ID)
-                .claim("cognito:groups", List.of(credentials.role() == AccountRole.ADMIN ? "ADMIN" : "CUSTOMER"))
+                .claim("email", email.value()).claim("email_verified", credentials.role() == AccountRole.BUYER)
+                .claim("roles", List.of(credentials.role() == AccountRole.ADMIN ? "ADMIN" : "CUSTOMER"))
                 .build();
         var token = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims));
         return new Tokens(token.getTokenValue(), null, null, TOKEN_LIFETIME_SECONDS, "Bearer");

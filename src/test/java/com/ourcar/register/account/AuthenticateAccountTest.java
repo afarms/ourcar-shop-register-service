@@ -34,14 +34,14 @@ class AuthenticateAccountTest {
         authentication.confirm("ANA@example.com", "123456");
         //verify
         verify(identity).confirm(buyer, "123456");
-        verify(accounts).markCustomerGroupAssigned(buyer.id());
+        verify(accounts).markEmailVerified(buyer.id());
     }
 
     @Test
     void repeatedConfirmationDoesNotRegrantGroup() {
         //arrange
         when(accounts.findByEmail(buyer.email())).thenReturn(Optional.of(buyer));
-        when(accounts.isCustomerGroupAssigned(buyer.id())).thenReturn(true);
+        when(accounts.isEmailVerified(buyer.id())).thenReturn(true);
         //act
         authentication.confirm("ana@example.com", "123456");
         //verify
@@ -49,7 +49,7 @@ class AuthenticateAccountTest {
     }
 
     @Test
-    void rejectsNonCodeBeforeCognito() {
+    void rejectsInvalidConfirmationCode() {
         //arrange
         var invalidCode = "some-secret";
 

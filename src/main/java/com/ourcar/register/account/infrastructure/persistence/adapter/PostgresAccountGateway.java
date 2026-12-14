@@ -66,13 +66,13 @@ public class PostgresAccountGateway implements AccountGateway {
     }
 
     @Override
-    public boolean isCustomerGroupAssigned(UUID id) {
-        return repository.isCustomerGroupAssigned(id).orElse(false);
+    public boolean isEmailVerified(UUID id) {
+        return repository.isEmailVerified(id).orElse(false);
     }
 
     @Override
-    public void markCustomerGroupAssigned(UUID id) {
-        if (repository.markCustomerGroupAssigned(id) != 1) {
+    public void markEmailVerified(UUID id) {
+        if (repository.markEmailVerified(id) != 1) {
             throw new IllegalStateException("Confirmação não persistida.");
         }
     }

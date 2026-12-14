@@ -5,6 +5,16 @@ public final class Password {
     private Password() {
     }
 
+    public static void validateProduction(String value) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException("Senha obrigatória.");
+        }
+        var length = value.codePointCount(0, value.length());
+        if (length < 15 || length > 128) {
+            throw new IllegalArgumentException("Senha deve ter de 15 a 128 caracteres.");
+        }
+    }
+
     public static void validate(String value) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException("Senha é obrigatória.");
