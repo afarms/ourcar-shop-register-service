@@ -10,8 +10,8 @@ public final class Password {
             throw new IllegalArgumentException("Senha obrigatória.");
         }
         var length = value.codePointCount(0, value.length());
-        if (length < 15 || length > 128) {
-            throw new IllegalArgumentException("Senha deve ter de 15 a 128 caracteres.");
+        if (length < 8 || length > 128) {
+            throw new IllegalArgumentException("Senha deve ter de 8 a 128 caracteres.");
         }
     }
 

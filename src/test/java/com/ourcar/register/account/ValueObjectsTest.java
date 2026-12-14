@@ -82,4 +82,23 @@ class ValueObjectsTest {
         assertThat(tooShort).isInstanceOf(IllegalArgumentException.class);
         assertThat(tooLong).isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void appliesProductionPasswordLengthLimits() {
+        //arrange
+        var minimum = "a".repeat(8);
+        var maximum = "a".repeat(128);
+
+        //act
+        var minimumError = catchThrowable(() -> Password.validateProduction(minimum));
+        var maximumError = catchThrowable(() -> Password.validateProduction(maximum));
+        var tooShort = catchThrowable(() -> Password.validateProduction("a".repeat(7)));
+        var tooLong = catchThrowable(() -> Password.validateProduction(maximum + "a"));
+
+        //assert
+        assertThat(minimumError).isNull();
+        assertThat(maximumError).isNull();
+        assertThat(tooShort).isInstanceOf(IllegalArgumentException.class);
+        assertThat(tooLong).isInstanceOf(IllegalArgumentException.class);
+    }
 }
