@@ -62,8 +62,8 @@ class AccountConfiguration {
     }
 
     @Bean
-    AuthenticateAccount authenticateAccount(AccountGateway accounts, IdentityGateway identity) {
-        return new AuthenticateAccountUseCase(accounts, identity);
+    AuthenticateAccount authenticateAccount(IdentityGateway identity) {
+        return new AuthenticateAccountUseCase(identity);
     }
 
     @Bean

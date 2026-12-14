@@ -57,9 +57,8 @@ class SecurityConfiguration {
         return http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(routes -> routes
-                        .requestMatchers(HttpMethod.POST, "/api/v1/buyers", "/api/v1/auth/confirm", "/api/v1/auth/login").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/resend-confirmation",
-                                "/api/v1/auth/password-reset/request", "/api/v1/auth/password-reset/confirm").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/buyers", "/api/v1/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/password-reset/request", "/api/v1/auth/password-reset/confirm").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/.well-known/openid-configuration",
                                 "/api/v1/auth/.well-known/jwks.json").permitAll()
                         .requestMatchers(HttpMethod.GET, "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()

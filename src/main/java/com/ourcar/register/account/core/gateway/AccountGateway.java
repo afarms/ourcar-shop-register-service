@@ -14,8 +14,6 @@ public interface AccountGateway {
     boolean insert(Account account, String passwordHash);
     void linkIdentity(UUID id, String subject, String passwordHash);
     boolean updateProfile(Account account);
-    boolean isEmailVerified(UUID id);
-    void markEmailVerified(UUID id);
 
     record LocalCredentials(UUID id, String subject, AccountRole role, String passwordHash) {
         @Override

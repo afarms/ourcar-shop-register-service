@@ -65,18 +65,6 @@ public class PostgresAccountGateway implements AccountGateway {
         return repository.updateProfile(account.id(), account.subject(), account.name(), serialize(account.profile())) == 1;
     }
 
-    @Override
-    public boolean isEmailVerified(UUID id) {
-        return repository.isEmailVerified(id).orElse(false);
-    }
-
-    @Override
-    public void markEmailVerified(UUID id) {
-        if (repository.markEmailVerified(id) != 1) {
-            throw new IllegalStateException("Confirmação não persistida.");
-        }
-    }
-
     private String serialize(BuyerProfile profile) {
         if (profile == null) {
             return null;

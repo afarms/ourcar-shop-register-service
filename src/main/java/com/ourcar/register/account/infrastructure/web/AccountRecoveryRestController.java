@@ -19,12 +19,6 @@ class AccountRecoveryRestController {
         this.accounts = accounts;
     }
 
-    @PostMapping("/resend-confirmation")
-    @ResponseStatus(HttpStatus.ACCEPTED)
-    void resend(@RequestBody EmailRequest request) {
-        accounts.resendConfirmation(request.email());
-    }
-
     @PostMapping("/password-reset/request")
     @ResponseStatus(HttpStatus.ACCEPTED)
     void requestReset(@RequestBody EmailRequest request) {

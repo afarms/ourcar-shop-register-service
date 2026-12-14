@@ -43,12 +43,4 @@ public interface AccountRepository extends Repository<AccountJpaEntity, UUID> {
             """, nativeQuery = true)
     int updateProfile(UUID id, String subject, String name, String profile);
 
-    @Query(value = "SELECT email_verified FROM account WHERE id = :id", nativeQuery = true)
-    Optional<Boolean> isEmailVerified(UUID id);
-
-    @Modifying
-    @Transactional
-    @Query(value = "UPDATE account SET email_verified = TRUE WHERE id = :id AND role = 'BUYER'",
-            nativeQuery = true)
-    int markEmailVerified(UUID id);
 }

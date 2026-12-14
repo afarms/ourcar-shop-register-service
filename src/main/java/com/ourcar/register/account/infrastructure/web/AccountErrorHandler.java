@@ -72,7 +72,6 @@ class AccountErrorHandler extends ResponseEntityExceptionHandler {
         return switch (exception.kind()) {
             case INVALID_REQUEST -> invalidRequest();
             case UNAUTHENTICATED -> problem(HttpStatus.UNAUTHORIZED, "Credenciais inválidas.");
-            case CONFIRMATION_REQUIRED -> problem(HttpStatus.FORBIDDEN, "Confirme o acesso por e-mail.");
             case CHALLENGE_REQUIRED -> problem(HttpStatus.FORBIDDEN, "Autenticação exige uma etapa adicional.");
             case THROTTLED -> problem(HttpStatus.TOO_MANY_REQUESTS, "Limite de tentativas atingido.");
             case UNAVAILABLE -> {

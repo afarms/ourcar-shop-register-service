@@ -5,7 +5,6 @@ import com.ourcar.register.account.core.valueobject.Email;
 
 public interface IdentityGateway {
     Registration signUp(Account buyer, String password);
-    void confirm(Account buyer, String code);
     Tokens signIn(Email email, String password);
 
     record Registration(String subject, String passwordHash) {
