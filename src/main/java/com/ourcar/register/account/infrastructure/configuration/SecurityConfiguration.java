@@ -43,6 +43,7 @@ import java.time.Instant;
 
 @Configuration
 class SecurityConfiguration {
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     @Value("${register.local.jwt-secret:}")
     private String localSecret = "";
     @Bean
@@ -115,7 +116,7 @@ class SecurityConfiguration {
         var bytes = localSecret.getBytes(java.nio.charset.StandardCharsets.UTF_8);
         if (bytes.length == 0) {
             bytes = new byte[32];
-            new SecureRandom().nextBytes(bytes);
+            SECURE_RANDOM.nextBytes(bytes);
         } else if (bytes.length < 32) {
             throw new IllegalArgumentException("AUTH_LOCAL_JWT_SECRET must contain at least 32 bytes");
         }
