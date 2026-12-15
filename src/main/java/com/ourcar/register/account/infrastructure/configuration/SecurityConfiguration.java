@@ -33,7 +33,8 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import software.amazon.awssdk.regions.Region;
-import software.amazon.awssdk.services.ses.SesClient;
+import software.amazon.awssdk.services.secretsmanager.SecretsManagerClient;
+import com.ourcar.register.account.infrastructure.security.ResetMailer;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
@@ -77,8 +78,8 @@ class SecurityConfiguration {
 
     @Bean
     @Profile("prod")
-    SesClient registrationMail(@Value("${register.auth.region}") String region) {
-        return SesClient.builder().region(Region.of(region))
+    SecretsManagerClient smtpSecrets(@Value("${register.auth.region}") String region) {
+        return SecretsManagerClient.builder().region(Region.of(region))
                 .overrideConfiguration(config -> config.apiCallTimeout(Duration.ofSeconds(12))
                         .apiCallAttemptTimeout(Duration.ofSeconds(5)))
                 .build();
@@ -93,13 +94,12 @@ class SecurityConfiguration {
     @Bean
     @Profile("prod")
     DatabaseIdentityGateway productionIdentity(AccountGateway accounts, Argon2PasswordHasher passwords, RSAKey key,
-                                       JdbcTemplate jdbc, SesClient ses, PlatformTransactionManager transactions,
+                                       JdbcTemplate jdbc, ResetMailer mailer, PlatformTransactionManager transactions,
                                        @Value("${register.auth.issuer}") String issuer,
-                                       @Value("${register.auth.audience}") String audience,
-                                       @Value("${register.auth.sender}") String sender) {
+                                       @Value("${register.auth.audience}") String audience) {
         var encoder = new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(key)));
-        return new DatabaseIdentityGateway(accounts, passwords, encoder, jdbc, ses, new TransactionTemplate(transactions),
-                issuer, audience, key.getKeyID(), sender);
+        return new DatabaseIdentityGateway(accounts, passwords, encoder, jdbc, mailer, new TransactionTemplate(transactions),
+                issuer, audience, key.getKeyID());
     }
 
     @Bean
