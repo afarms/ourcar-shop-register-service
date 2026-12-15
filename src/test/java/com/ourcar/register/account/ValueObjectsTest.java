@@ -39,6 +39,14 @@ class ValueObjectsTest {
     }
 
     @Test
+    void enforcesMaximumLengthAfterNormalizingEmail() {
+        var atLimit = "a".repeat(64) + "@" + "b".repeat(63) + "." + "c".repeat(63) + "." + "d".repeat(61);
+
+        assertThat(new Email(" " + atLimit + " ").value()).isEqualTo(atLimit);
+        assertThat(catchThrowable(() -> new Email(atLimit + "d"))).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void treatsMaskedAndUnmaskedDocumentsAsEqual() {
         //arrange
         var documents = new DocumentFactory(List.of(new CpfDocumentValidator()));
