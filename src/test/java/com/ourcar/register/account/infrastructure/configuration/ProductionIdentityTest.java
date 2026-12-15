@@ -9,7 +9,7 @@ import com.ourcar.register.account.infrastructure.security.RegisterSigningKey;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
-import software.amazon.awssdk.services.ses.SesClient;
+import com.ourcar.register.account.infrastructure.security.ResetMailer;
 
 import java.security.KeyPairGenerator;
 import java.util.Base64;
@@ -40,9 +40,9 @@ class ProductionIdentityTest {
         when(accounts.findLocalCredentials(email)).thenReturn(Optional.of(new AccountGateway.LocalCredentials(
                 id, "existing-sub", AccountRole.BUYER, passwords.hash(password))));
         var jdbc = mock(JdbcTemplate.class);
-        var ses = mock(SesClient.class);
+        var mailer = mock(ResetMailer.class);
         var gateway = configuration.productionIdentity(accounts, passwords, signingKey, jdbc,
-                ses, mock(PlatformTransactionManager.class), issuer, audience, "sender@example.com");
+                mailer, mock(PlatformTransactionManager.class), issuer, audience);
 
         //act
         var registration = gateway.signUp(new Account(id, "Buyer", email, null, AccountRole.BUYER, null, null), password);
@@ -52,7 +52,7 @@ class ProductionIdentityTest {
         //assert
         assertThat(registration.subject()).isEqualTo(id.toString());
         assertThat(passwords.matches(password, registration.passwordHash())).isTrue();
-        verifyNoInteractions(jdbc, ses);
+        verifyNoInteractions(jdbc, mailer);
         assertThat(jwt.getSubject()).isEqualTo("existing-sub");
         assertThat(jwt.getClaimAsStringList("roles")).containsExactly("CUSTOMER");
         assertThat(jwt.getClaims()).containsEntry("email", email.value()).doesNotContainKey("email_verified");

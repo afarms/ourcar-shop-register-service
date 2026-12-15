@@ -17,14 +17,6 @@ import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
-import software.amazon.awssdk.core.exception.SdkException;
-import software.amazon.awssdk.services.ses.SesClient;
-import software.amazon.awssdk.services.ses.model.Body;
-import software.amazon.awssdk.services.ses.model.Content;
-import software.amazon.awssdk.services.ses.model.Destination;
-import software.amazon.awssdk.services.ses.model.Message;
-import software.amazon.awssdk.services.ses.model.SendEmailRequest;
-import software.amazon.awssdk.services.ses.model.SesException;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -44,27 +36,25 @@ public final class DatabaseIdentityGateway implements IdentityGateway, RecoverAc
     private final Argon2PasswordHasher passwords;
     private final JwtEncoder encoder;
     private final JdbcTemplate jdbc;
-    private final SesClient ses;
+    private final ResetMailer mailer;
     private final TransactionTemplate transaction;
     private final String issuer;
     private final String audience;
     private final String keyId;
-    private final String sender;
     private final String dummyHash;
 
     public DatabaseIdentityGateway(AccountGateway accounts, Argon2PasswordHasher passwords,
-                                   JwtEncoder encoder, JdbcTemplate jdbc, SesClient ses, TransactionTemplate transaction,
-                                   String issuer, String audience, String keyId, String sender) {
+                                   JwtEncoder encoder, JdbcTemplate jdbc, ResetMailer mailer, TransactionTemplate transaction,
+                                   String issuer, String audience, String keyId) {
         this.accounts = accounts;
         this.passwords = passwords;
         this.encoder = encoder;
         this.jdbc = jdbc;
-        this.ses = ses;
+        this.mailer = mailer;
         this.transaction = transaction;
         this.issuer = issuer;
         this.audience = audience;
         this.keyId = keyId;
-        this.sender = sender;
         this.dummyHash = passwords.hash(newResetCode());
     }
 
@@ -94,22 +84,9 @@ public final class DatabaseIdentityGateway implements IdentityGateway, RecoverAc
             return;
         }
         try {
-            ses.sendEmail(SendEmailRequest.builder().source(sender)
-                    .destination(Destination.builder().toAddresses(buyer.email().value()).build())
-                    .message(Message.builder().subject(Content.builder().data("Redefina sua senha OurCar").build())
-                            .body(Body.builder().text(Content.builder().charset("UTF-8")
-                                    .data("Código OurCar válido por " + RESET_LIFETIME_MINUTES + " minutos: " + code)
-                                    .build()).build()).build()).build());
-        } catch (SesException exception) {
-            var details = exception.awsErrorDetails();
-            LOG.warn("Falha no envio da redefinição pelo SES: statusHttp={}, codigoAws={}, requestId={}",
-                    exception.statusCode(), details == null ? null : details.errorCode(), exception.requestId());
-            throw new IdentityException(IdentityException.Kind.UNAVAILABLE);
-        } catch (SdkException exception) {
-            var cause = exception.getCause();
-            LOG.warn("Falha no cliente SES durante a redefinição: excecao={}, causa={}",
-                    exception.getClass().getSimpleName(),
-                    cause == null ? null : cause.getClass().getSimpleName());
+            mailer.send(buyer.email().value(), code, RESET_LIFETIME_MINUTES);
+        } catch (RuntimeException failure) {
+            LOG.warn("Falha no envio da redefinição de senha: {}", failure.getClass().getSimpleName());
             throw new IdentityException(IdentityException.Kind.UNAVAILABLE);
         }
     }

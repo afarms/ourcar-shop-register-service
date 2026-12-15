@@ -50,14 +50,14 @@ O endereço de faturamento é brasileiro. O complemento é opcional. O documento
 | `AWS_REGION` | Região do User Pool |
 | `AUTH_ISSUER` | URL da HTTP API seguida de `/api/v1/auth` |
 | `AUTH_JWT_PRIVATE_KEY` | Chave RSA privada PKCS#8 em Base64, lida do segredo `ourcar-shop/prod/register-db` pelo deploy Kubernetes |
-| `AUTH_SES_SENDER_EMAIL` | Remetente verificado no SES, obtido do state da stack 05 |
+| `SMTP_SECRET_ID` | Nome do segredo SMTP, padrão `ourcar-shop/prod/notification-smtp` |
 | `DB_HOST` | DNS do RDS |
 | `DB_PORT` | Opcional. Padrão 5432 |
 | `DB_USERNAME` | Opcional. Padrão `register_user` |
 | `DB_PASSWORD` | Senha do usuário dedicado |
 | `DB_SSL_ROOT_CERT` | Caminho para o bundle CA do RDS montado no contêiner |
 
-O perfil prod conecta ao `ourcar_shop_register_db` com `sslmode=verify-full`. O Register envia códigos pelo SES usando IRSA. O API Gateway recebe os endpoints de metadados e JWKS em `/api/v1/auth/.well-known/`.
+O perfil prod conecta ao `ourcar_shop_register_db` com `sslmode=verify-full`. A recuperação de senha usa Gmail SMTP com STARTTLS obrigatório em `smtp.gmail.com:587`, com credenciais do AWS Secrets Manager em `ourcar-shop/prod/notification-smtp`. A IRSA permite `secretsmanager:GetSecretValue`. O Register lê a configuração a cada envio. O JSON aceita `smtp_host` e `smtp_port` opcionais, `smtp_user` (alternativas `username` e `user`) e `smtp_password` (alternativa `password`). Use a Senha de App do Gmail. A conta autenticada é o remetente `From`. O perfil `local` dispensa o segredo. O API Gateway recebe os endpoints de metadados e JWKS em `/api/v1/auth/.well-known/`.
 
 A autenticação guarda somente hashes Argon2id em `account.password_hash`. Compradores cadastrados são autorizados como `CUSTOMER`; administradores são provisionados fora da API pública.
 
@@ -72,7 +72,6 @@ INSERT INTO account (id, name, email, document_type, document_number, role, pass
 VALUES (gen_random_uuid(), '<nome>', '<email em minúsculas>', 'CPF', '<cpf sem máscara>', 'ADMIN', '<hash Argon2id>');
 ```
 
-O login pode usar o ID da conta como `sub` do administrador. Evite atribuir `ADMIN` por cadastro público. Para redefinir a senha administrativa, gere outro hash e atualize a conta correta por ID com uma sessão de banco autorizada. A recuperação por e-mail atende compradores. Depois do login, use `accessToken` no Swagger. A verificação de e-mail do comprador é registrada somente após a apresentação do código enviado pelo SES.
+O login pode usar o ID da conta como `sub` do administrador. Evite atribuir `ADMIN` por cadastro público. Para redefinir a senha administrativa, gere outro hash e atualize a conta correta por ID com uma sessão de banco autorizada. A recuperação por e-mail atende compradores. Depois do login, use `accessToken` no Swagger.
 
 A geração das chaves e da senha é separada. Em caso de troca imediata da chave JWT, as sessões antigas precisam autenticar novamente. Considere a janela de cache de JWKS do API Gateway ao planejar a rotação.
-

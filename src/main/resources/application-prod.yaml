@@ -17,4 +17,4 @@ register:
     issuer: ${AUTH_ISSUER}
     audience: ${AUTH_AUDIENCE:ourcar-shop-api}
     private-key: ${AUTH_JWT_PRIVATE_KEY}
-    sender: ${AUTH_SES_SENDER_EMAIL}
+    smtp-secret-id: ${SMTP_SECRET_ID:ourcar-shop/prod/notification-smtp}
