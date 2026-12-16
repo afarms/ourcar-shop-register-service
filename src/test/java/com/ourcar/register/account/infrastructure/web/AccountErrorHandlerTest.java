@@ -2,6 +2,9 @@ package com.ourcar.register.account.infrastructure.web;
 
 import com.ourcar.register.account.core.usecase.inputport.AuthenticateAccount;
 import org.junit.jupiter.api.Test;
+import com.ourcar.register.account.core.exception.IdentityException;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -17,6 +20,25 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class AccountErrorHandlerTest {
+    @ParameterizedTest
+    @CsvSource({"CHALLENGE_REQUIRED,403", "THROTTLED,429", "UNAVAILABLE,503"})
+    void loginReportsIdentityErrorsWithoutExposingTheInternalReason(IdentityException.Kind kind, int code)
+            throws Exception {
+        var authentication = mock(AuthenticateAccount.class);
+        when(authentication.signIn("ana@example.com", "secret-sample")).thenThrow(new IdentityException(kind));
+        var mvc = MockMvcBuilders.standaloneSetup(new AuthRestController(authentication))
+                .setControllerAdvice(new AccountErrorHandler()).build();
+
+        mvc.perform(post("/api/v1/auth/login").contentType("application/json")
+                        .content("""
+                                {"email":"ana@example.com","password":"secret-sample"}
+                                """))
+                .andExpect(status().is(code))
+                .andExpect(jsonPath("$.status").value(code))
+                .andExpect(content().string(not(containsString(kind.name()))))
+                .andExpect(content().string(not(containsString("secret-sample"))));
+    }
+
     @Test
     void unsupportedMethodUsesProblemDetailAndPreservesAllowHeader() throws Exception {
         //arrange
