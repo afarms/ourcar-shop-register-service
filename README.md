@@ -4,20 +4,18 @@ Serviço Java 21 e Spring Boot 3.5.16 para cadastro, autenticação e perfil de 
 
 ## Desenvolvimento local
 
-O perfil padrão é `local`. Use `make up` para subir a API e o banco ou `docker compose up -d --wait postgres` para iniciar apenas o PostgreSQL. A API usa a porta 8081. Banco local configurável via `DB_URL`, `DB_USERNAME` e `DB_PASSWORD`. Para rodar os testes, use `mvn test`.
+Para execução local utilize o perfil `local`. <br>
+Use `make up` para subir a API e o banco ou `docker compose up -d --wait postgres` para iniciar apenas o PostgreSQL.<br>
+A API usa a porta 8081. <br> 
+Banco local configurável via `DB_URL`, `DB_USERNAME` e `DB_PASSWORD`. Para rodar os testes, use `mvn test`.
 
 O perfil local usa Argon2id e emite tokens HS256 com `AUTH_LOCAL_JWT_SECRET` e um valor padrão exclusivo para desenvolvimento. Reiniciar invalida os tokens locais. O comprador pode entrar assim que o cadastro é concluído. `ADMIN_EMAIL`, `ADMIN_PASSWORD` e `ADMIN_DOCUMENT_NUMBER` controlam o administrador inicial local. Consulte a API em `/swagger-ui.html`.
 
-## Cobertura e SonarQube Cloud
+## Jacoco
 
 Com Java 21, Maven e Docker em execução, rode `mvn -B -Pintegration clean verify`. O JaCoCo combina os testes unitários com o `RegisterIT`. Abra `target/site/jacoco/index.html` para consultar a cobertura. O scanner importa `target/site/jacoco/jacoco.xml`.
 
 O teste de integração usa a configuração de segurança de produção com PostgreSQL descartável, chave RSA temporária e envio de e-mail simulado. Valida cadastro, recuperação de senha, login, acesso ao perfil e publicação das chaves públicas. Dispensa credenciais AWS e SMTP.
-
-1. No [Register do SonarQube Cloud](https://sonarcloud.io/dashboard?id=afarms_ourcar-shop-register-service), abra **Administration → Analysis Method** e desative **Automatic Analysis**.
-2. Em **Access Tokens → Personal Tokens**, use um token válido com permissão de análise no projeto. Salve-o como `SONAR_TOKEN` nos [segredos do repositório](https://github.com/afarms/ourcar-shop-register-service/settings/secrets/actions). O CI roda fora do ambiente `prod`.
-3. Abra um PR interno para `main`. Confira o artefato `jacoco-register`, a importação do XML e o Quality Gate no [CI](.github/workflows/ci.yml). PRs de forks e do Dependabot executam apenas testes e cobertura.
-4. Após o merge, consulte **Measures → Coverage** na `main`. Confira **Overall Code** e **New Code**. A referência da branch pode incluir mudanças anteriores ao PR.
 
 ## Publicação
 
@@ -76,7 +74,8 @@ O endereço de faturamento é brasileiro. O complemento é opcional. O documento
 | `DB_PASSWORD` | Senha do usuário dedicado |
 | `DB_SSL_ROOT_CERT` | Caminho para o bundle CA do RDS montado no contêiner |
 
-O perfil prod conecta ao `ourcar_shop_register_db` com `sslmode=verify-full`. A recuperação de senha usa Gmail SMTP com STARTTLS obrigatório em `smtp.gmail.com:587`, com credenciais do AWS Secrets Manager em `ourcar-shop/prod/notification-smtp`. A IRSA permite `secretsmanager:GetSecretValue`. O Register lê a configuração a cada envio. O JSON aceita `smtp_host` e `smtp_port` opcionais, `smtp_user` (alternativas `username` e `user`) e `smtp_password` (alternativa `password`). Use a Senha de App do Gmail. A conta autenticada é o remetente `From`. O perfil `local` dispensa o segredo. O API Gateway recebe os endpoints de metadados e JWKS em `/api/v1/auth/.well-known/`.
+O perfil prod conecta ao `ourcar_shop_register_db` com `sslmode=verify-full`. <br> 
+A recuperação de senha usa Gmail SMTP com STARTTLS obrigatório em `smtp.gmail.com:587`, com credenciais do AWS Secrets Manager em `ourcar-shop/prod/notification-smtp`.
 
 A autenticação guarda somente hashes Argon2id em `account.password_hash`. Compradores cadastrados são autorizados como `CUSTOMER`; administradores são provisionados fora da API pública.
 
@@ -91,6 +90,8 @@ INSERT INTO account (id, name, email, document_type, document_number, role, pass
 VALUES (gen_random_uuid(), '<nome>', '<email em minúsculas>', 'CPF', '<cpf sem máscara>', 'ADMIN', '<hash Argon2id>');
 ```
 
-O login pode usar o ID da conta como `sub` do administrador. Evite atribuir `ADMIN` por cadastro público. Para redefinir a senha administrativa, gere outro hash e atualize a conta correta por ID com uma sessão de banco autorizada. A recuperação por e-mail atende compradores. Depois do login, use `accessToken` no Swagger.
+O login pode usar o ID da conta como `sub` do administrador.<br> 
+Para redefinir a senha administrativa, gere outro hash e atualize a conta correta por ID com uma sessão de banco autorizada ou utilize a API. 
+A recuperação por e-mail atende compradores. Depois do login, use `accessToken` no Swagger.
 
 A geração das chaves e da senha é separada. Em caso de troca imediata da chave JWT, as sessões antigas precisam autenticar novamente. Considere a janela de cache de JWKS do API Gateway ao planejar a rotação.
