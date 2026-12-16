@@ -8,6 +8,25 @@ O perfil padrão é `local`. Use `make up` para subir a API e o banco ou `docker
 
 O perfil local usa Argon2id e emite tokens HS256 com `AUTH_LOCAL_JWT_SECRET` e um valor padrão exclusivo para desenvolvimento. Reiniciar invalida os tokens locais. O comprador pode entrar assim que o cadastro é concluído. `ADMIN_EMAIL`, `ADMIN_PASSWORD` e `ADMIN_DOCUMENT_NUMBER` controlam o administrador inicial local. Consulte a API em `/swagger-ui.html`.
 
+## Cobertura e SonarQube Cloud
+
+Com Java 21, Maven e Docker em execução, rode `mvn -B -Pintegration clean verify`. O JaCoCo combina os testes unitários com o `RegisterIT`. Abra `target/site/jacoco/index.html` para consultar a cobertura. O scanner importa `target/site/jacoco/jacoco.xml`.
+
+O teste de integração usa a configuração de segurança de produção com PostgreSQL descartável, chave RSA temporária e envio de e-mail simulado. Valida cadastro, recuperação de senha, login, acesso ao perfil e publicação das chaves públicas. Dispensa credenciais AWS e SMTP.
+
+1. No [Register do SonarQube Cloud](https://sonarcloud.io/dashboard?id=afarms_ourcar-shop-register-service), abra **Administration → Analysis Method** e desative **Automatic Analysis**.
+2. Em **Access Tokens → Personal Tokens**, use um token válido com permissão de análise no projeto. Salve-o como `SONAR_TOKEN` nos [segredos do repositório](https://github.com/afarms/ourcar-shop-register-service/settings/secrets/actions). O CI roda fora do ambiente `prod`.
+3. Abra um PR interno para `main`. Confira o artefato `jacoco-register`, a importação do XML e o Quality Gate no [CI](.github/workflows/ci.yml). PRs de forks e do Dependabot executam apenas testes e cobertura.
+4. Após o merge, consulte **Measures → Coverage** na `main`. Confira **Overall Code** e **New Code**. A referência da branch pode incluir mudanças anteriores ao PR.
+
+## Publicação
+
+Um push na `main` inicia o [CI/CD](.github/workflows/cd.yml). O job `verify` chama o CI para o commit integrado. Testes com falha, ausência de token, reprovação do Quality Gate ou espera superior a 300 segundos pelo Sonar bloqueiam `publish`.
+
+O estágio Docker `verified` usa o JAR validado na mesma execução. Se a tag imutável do commit já existir no ECR, o CD reutiliza a imagem. O comando local `docker build .` continua compilando a aplicação a partir do código-fonte.
+
+Para analisar a `main` sem publicar, execute `ci.yml` manualmente. A execução manual de `cd.yml` sempre valida antes da publicação no ECR. Desmarque `deploy_to_eks` para pular a atualização do EKS.
+
 ## API
 
 | Operação | Endpoint | Autorização |
