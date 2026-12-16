@@ -6,6 +6,9 @@ import com.ourcar.register.account.core.valueobject.Email;
 import com.ourcar.register.account.core.valueobject.Password;
 import com.ourcar.register.account.infrastructure.validation.CpfDocumentValidator;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 
@@ -96,6 +99,14 @@ class ValueObjectsTest {
         assertThat(maximumError).isNull();
         assertThat(tooShort).isInstanceOf(IllegalArgumentException.class);
         assertThat(tooLong).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"        "})
+    void rejectsMissingPasswordsInBothProfiles(String value) {
+        assertThat(catchThrowable(() -> Password.validate(value))).isInstanceOf(IllegalArgumentException.class);
+        assertThat(catchThrowable(() -> Password.validateProduction(value))).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
