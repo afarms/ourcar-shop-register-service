@@ -39,6 +39,13 @@ class ValueObjectsTest {
     }
 
     @Test
+    void rejectsMissingEmailAndLocalPartOver64Characters() {
+        assertThat(catchThrowable(() -> new Email(null))).isInstanceOf(IllegalArgumentException.class);
+        var tooLong = "a".repeat(65) + "@example.com";
+        assertThat(catchThrowable(() -> new Email(tooLong))).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void enforcesMaximumLengthAfterNormalizingEmail() {
         var atLimit = "a".repeat(64) + "@" + "b".repeat(63) + "." + "c".repeat(63) + "." + "d".repeat(61);
 

@@ -45,6 +45,15 @@ class ResetMailerTest {
     }
 
     @Test
+    void rejectsMalformedSettingsBeforeConnecting() {
+        for (String invalid : new String[]{"{", "{\"smtp_port\":0}", "{\"smtp_port\":65536}",
+                "{\"smtp_host\":\" \"}", "{\"smtp_user\":\"buyer@example.com\",\"smtp_password\":\" \"}"}) {
+            secret(invalid);
+            assertThrows(IllegalStateException.class, mailer::sender);
+        }
+    }
+
+    @Test
     void acceptsAliasesAndRejectsMissingPassword() {
         for (String alias : new String[]{"username", "user"}) {
             secret("""
